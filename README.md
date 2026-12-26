@@ -1,5 +1,7 @@
 # Arrow over Black Sand
 
+**[Play with it live](https://arrow.relate.design)** (desktop Chrome or Edge)
+
 A real-time 3D scene that runs in the browser: a glowing arrow flies over black Icelandic sand, bends, slows time and heads out to sea. Built with Three.js and custom shaders, with no 3D models and no game engine.
 
 ## What you need
