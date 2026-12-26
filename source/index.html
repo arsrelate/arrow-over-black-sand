@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arrow over Black Sand</title>
+<meta name="claude:search" content="Real-time 3D film in WebGL: one continuous camera take follows a glowing white arrow across black volcanic sand. It races in from the horizon, carves a bend, nearly freezes in slow motion while the camera glides around it, then bursts away toward the light, with volumetric dust and flying pebbles. Loops every 10 seconds; replay, pause, scrub, drag to look around. Also: Three.js arrow demo, motion test.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#07090b;color:#f2f5f7;font:500 15px/1.3 "Helvetica Neue",Inter,Arial,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .9s}
+#c:active{cursor:grabbing}.ready #c{opacity:1}
+button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer}
+button:focus-visible,summary:focus-visible,input:focus-visible,#line:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:8px}
+[hidden]{display:none!important}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+:root{--bg:#0d1013e6;--line:#ffffff1a;--dim:#a3adb4;--sand:#e0b98c}
+/* --- плеер --- */
+#deck{position:fixed;left:16px;right:16px;bottom:16px;max-width:1280px;margin:auto;padding:12px 16px 10px;background:var(--bg);border:1px solid var(--line);border-radius:16px;transition:opacity .35s,transform .35s;font-size:14px}
+.idle #deck:not(:focus-within),.clean #deck,.clean #panel,.clean #rpanel{opacity:0;transform:translateY(8px);pointer-events:none}
+.idle #c{cursor:none}
+#phases{position:relative;height:24px}
+#phases button{position:absolute;top:0;height:24px;padding:0 6px 0 8px;text-align:left;color:var(--dim);border-left:1px solid #ffffff3d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#phases button:hover,#phases [aria-current]{color:#fff}
+#line{position:relative;height:46px;cursor:ew-resize;touch-action:none;background:#ffffff0d;border-radius:8px}
+#curve{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;border-radius:8px}
+#curve polygon{fill:#ffffff14;stroke:none}#curve polyline{stroke:#ffffff66;stroke-width:1.25}
+#past{position:absolute;left:0;top:0;bottom:0;background:#ffffff1f;border-radius:8px 0 0 8px;pointer-events:none}
+#zone{position:absolute;top:0;bottom:0;border:1.5px solid var(--sand);border-radius:8px;pointer-events:none}
+#head{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:#fff;border-radius:2px;pointer-events:none}
+#head::before{content:"";position:absolute;left:50%;top:-3px;width:11px;height:11px;margin-left:-5.5px;background:#fff;border-radius:50%}
+#hover{position:absolute;top:0;bottom:0;width:1px;background:#ffffff80;pointer-events:none;opacity:0}
+#hint{position:absolute;bottom:calc(100% + 30px);transform:translateX(-50%);padding:3px 8px;background:#fff;color:#0d1013;border-radius:6px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;opacity:0}
+#line:hover #hover,#line:hover #hint,#line:active #hint{opacity:1}
+#ctl{display:flex;align-items:center;gap:4px;margin-top:8px}
+.ib{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;color:#dfe5e9}
+.ib:hover,.tb:hover{background:#ffffff14;color:#fff}
+#play{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#fff;color:#0d1013;margin:0 4px}
+#play:hover{background:#e6ebee}
+#play svg{width:22px;height:22px;fill:currentColor;stroke:none}#play .p2,#play.is .p1{display:none}#play.is .p2{display:block}
+#clock{margin:0 12px 0 8px;font-variant-numeric:tabular-nums;font-size:20px;white-space:nowrap}#clock small{color:var(--dim);font-size:14px;margin-left:4px}
+.seg{display:flex;padding:3px;background:#ffffff0f;border-radius:10px}
+.seg button{min-width:44px;height:34px;padding:0 8px;border-radius:8px;color:var(--dim);font-variant-numeric:tabular-nums}
+.seg button:hover{color:#fff}.seg [aria-pressed=true]{background:#ffffff26;color:#fff}
+.tb{height:40px;padding:0 12px;display:flex;align-items:center;gap:8px;border-radius:10px;white-space:nowrap}
+#loop span{min-width:84px;text-align:left}#loop.off{color:var(--dim)}
+.gap{flex:1}
+#gear[aria-expanded=true],#film[aria-expanded=true]{background:#ffffff26}
+#badge:not(:empty){min-width:20px;height:20px;padding:0 6px;display:grid;place-items:center;border-radius:10px;background:var(--sand);color:#0d1013;font-size:12px;font-weight:700}
+/* --- вкладки сцен --- */
+#cams{position:fixed;left:16px;top:16px;background:var(--bg);border:1px solid var(--line);border-radius:12px;font-size:14px;transition:opacity .35s,transform .35s;visibility:hidden}.ready #cams{visibility:visible}#cams button{height:36px;padding:0 12px;white-space:nowrap}
+.idle #cams:not(:focus-within),.clean #cams{opacity:0;transform:translateY(-8px);pointer-events:none}.rendering #cams,.nogl #cams,.rendering #fly{display:none}
+#fly{position:fixed;left:16px;top:72px;max-width:min(980px,calc(100vw - 32px));padding:9px 14px;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--dim);font-size:13px;line-height:1.7;pointer-events:none;transition:opacity .35s}#fly b{color:#fff;font-weight:600;margin-left:12px}#fly b:first-child{margin-left:0}.idle #fly,.clean #fly{opacity:0}.free #c{cursor:crosshair}
+/* --- настройки --- */
+#panel,#rpanel{position:fixed;right:16px;top:16px;bottom:186px;width:320px;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:16px;font-size:14px;transition:opacity .35s,transform .35s;max-height:760px}
+#panel header,#rpanel header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 18px;border-bottom:1px solid var(--line)}
+h1,h2{margin:0;font-weight:600;line-height:1.3;font-size:16px}h2{font-size:14px;padding:16px 0 4px}
+#body,#rbody{overflow:auto;padding:0 18px 14px;scrollbar-width:thin;scrollbar-color:#ffffff33 transparent}
+.row{display:grid;grid-template-columns:1fr 28px 62px;align-items:center;column-gap:2px}
+.row label{color:#cfd7dc}.mod label{color:#fff}
+.num{width:62px;height:28px;padding:0 6px;text-align:right;color:var(--dim);background:none;border:0;border-radius:6px;font:inherit;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+.num:hover,.num:focus{background:#ffffff14;color:#fff}.mod .num{color:var(--sand)}
+.undo{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--dim);visibility:hidden}.undo svg{width:16px;height:16px}.undo:hover{color:#fff;background:#ffffff14}.mod .undo{visibility:visible}
+input[type=range]{-webkit-appearance:none;appearance:none;grid-column:1/-1;width:100%;height:28px;margin:-2px 0 4px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(#fff9,#fff9) var(--d)/2px 100% no-repeat,linear-gradient(90deg,#ffffffb3 var(--p),#ffffff26 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#ffffff26}input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:#ffffffb3}input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff}
+#res{margin:6px 0 8px}#res button{flex:1;min-width:0;padding:0 4px}
+#stat{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;min-height:18px}
+#rpanel footer{padding:12px;border-top:1px solid var(--line);display:grid;gap:8px}#rpanel{max-height:none;height:min(700px,calc(100% - 202px));bottom:auto}
+#rpanel.fit{height:auto}fieldset{border:0;margin:10px 0 0;padding:0;min-width:0}legend{padding:0 0 4px;color:#cfd7dc}fieldset p{margin:7px 0 0;color:var(--dim);font-size:13px}fieldset p:empty{display:none}.still .video{display:none}.seg.wide button{flex:1 1 auto;min-width:0;padding:0 6px;white-space:nowrap;font-size:13px}
+#rcost{color:#fff;font-variant-numeric:tabular-nums}#rwhere{color:var(--dim);font-size:13px}#rgo{height:44px;border-radius:10px;background:#fff;color:#0d1013;font-weight:600}#rgo:hover{background:#e6ebee}
+#job{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(520px,calc(100% - 32px));padding:16px 18px;background:#0d1013f2;border:1px solid var(--line);border-radius:16px;font-size:14px;z-index:3}#jhead{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}#jtext{margin-top:3px;color:#cfd7dc;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}#jbar{height:6px;margin-top:12px;border-radius:3px;background:#ffffff26;overflow:hidden}#jfill{height:100%;background:#fff}#jbtn{display:flex;gap:8px;margin-top:14px}#jbtn button{height:40px;padding:0 16px;border-radius:10px;background:#ffffff1f}#jbtn button:hover{background:#ffffff33}#jbtn #jshow{background:#fff;color:#0d1013}
+.rendering #c{object-fit:contain;cursor:default}.rendering #deck,.rendering #panel,.rendering #rpanel{display:none}body:has(#job:not([hidden])) #deck{visibility:hidden}
+#panel footer{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px 12px;border-top:1px solid var(--line)}
+#panel footer button{height:38px;border-radius:10px;background:#ffffff14}#panel footer button:hover{background:#ffffff26}#panel footer button:disabled{opacity:.4;cursor:default;background:#ffffff14}#peek{touch-action:none;user-select:none;-webkit-user-select:none}#peek.on{background:#fff!important;color:#0d1013}#copy{grid-column:1/-1}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer;color:#cfd7dc}summary:hover{color:#fff}
+.grp{margin:0;padding:0;border:0;border-bottom:1px solid var(--line)}.grp summary{display:flex;align-items:center;gap:8px;height:44px;list-style:none;font-weight:600;color:#fff}.grp summary::-webkit-details-marker{display:none}.grp summary::after{content:"";width:7px;height:7px;margin:-4px 4px 0 auto;border:solid var(--dim);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}.grp[open] summary::after{transform:rotate(225deg);margin-top:4px}.grp>div{padding-bottom:10px}
+.tag:not(:empty){min-width:18px;height:18px;padding:0 5px;display:grid;place-items:center;border-radius:9px;background:var(--sand);color:#0d1013;font-size:11px;font-weight:700}
+#looks{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 14px}#looks button{height:34px;padding:0 12px;border-radius:9px;background:#ffffff14;color:#cfd7dc;font-size:13px}#looks button:hover{background:#ffffff26;color:#fff}#looks [aria-pressed=true]{background:#fff;color:#0d1013}#lookbox{border-bottom:1px solid var(--line)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:12px 0 0;font-size:13px}dt{color:#fff;white-space:nowrap}dd{margin:0;color:var(--dim)}
+#toast{position:fixed;left:50%;bottom:196px;transform:translate(-50%,8px);padding:9px 16px;background:#fff;color:#0d1013;border-radius:10px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:1020px){#loop span,.tb .w{display:none}.tb{padding:0 10px}}
+@media(max-width:700px){#cams{max-width:calc(100vw - 16px);left:8px;overflow-x:auto;scrollbar-width:none}#cams button{flex:none;padding:0 9px;font-size:13px}#cams{top:8px}#fly{display:none}#deck{left:8px;right:8px;bottom:8px;padding:10px 12px 8px}#phases button{font-size:12px;padding:0 2px 0 5px}#prev,#next,#full,#hide,#speed [value=".1"],#speed [value=".5"],#clock small{display:none}#ctl{gap:0}#clock{margin:0 4px;font-size:16px}#ctl .seg button{min-width:34px;padding:0 3px}#ctl .ib{width:32px}#ctl .tb{padding:0 6px}#play{width:44px;height:44px;margin:0 2px}#panel,#rpanel{left:8px;right:8px;top:auto;bottom:166px;width:auto;max-height:46vh;height:auto}#toast{bottom:176px}}
+@media(max-height:560px){#panel,#rpanel{bottom:16px;right:16px}#deck{bottom:8px}}
+@media(prefers-reduced-motion:reduce){#deck,#panel,#toast,#load,#lbar i{transition:none}}
+#load{--p:0%;--k:0;position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 24px max(9vh,48px);background:#07090b;font-size:14px;transition:opacity .9s}.nogl #load{display:none}#load.off{opacity:0;pointer-events:none}
+#lbar{position:relative;width:min(560px,100%);height:24px;margin-right:12px}#lbar::before{content:"";position:absolute;left:0;right:0;top:11px;height:2px;border-radius:1px;background:#ffffff1f}
+#lbar .tr{position:absolute;left:0;right:0;top:10.500px;height:3px;border-radius:2px;background:linear-gradient(90deg,#ffffff00,#ffffffb3 55%,#fff);transform:scaleX(var(--k));transform-origin:0 50%;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+#lbar .hd{position:absolute;inset:0;transform:translateX(var(--p));transition:transform .7s cubic-bezier(.2,.7,.2,1)}#lbar svg{position:absolute;left:-16px;top:0;width:24px;height:24px;stroke:#fff;stroke-width:3;stroke-linecap:butt;stroke-linejoin:miter;filter:drop-shadow(0 0 7px #ffffff99)}
+#lrow{display:flex;justify-content:space-between;gap:16px;width:min(560px,100%);margin:10px 12px 0 0;color:var(--dim);font-variant-numeric:tabular-nums}#lpct{color:#f2f5f7}
+#msg{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center}.nogl #msg{display:grid}.nogl #deck,.nogl #panel,.nogl #rpanel{display:none}#deck{visibility:hidden}.ready #deck{visibility:visible}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D scene: a glowing arrow races over black sand and along the surf"></canvas>
+<div id="cams" class="seg" role="group" aria-label="Camera"></div>
+<div id="fly" role="note" hidden><b>W A S D</b> fly <b>Q E</b> down, up <b>Drag</b> look <b>Scroll</b> forward, back <b>Shift</b> faster <b>Alt</b> slower <b>V</b> exit</div>
+<div id="deck" role="group" aria-label="Player">
+<div id="phases"></div>
+<div id="line" role="slider" tabindex="0" aria-label="Take time" aria-valuemin="0" aria-valuemax="10.5"><svg id="curve" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg><div id="past"></div><div id="zone" hidden></div><div id="hover"></div><div id="hint"></div><div id="head"></div></div>
+<div id="ctl">
+<button class="ib" id="start" title="Back to start" aria-label="Back to start"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4v12M16 4.5v11L7.5 10z"/></svg></button>
+<button class="ib" id="prev" title="Previous frame — ←" aria-label="Previous frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg></button>
+<button id="play" aria-label="Pause"><svg class="p1" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.6v12.8a.7.7 0 0 0 1.1.6l9.6-6.4a.7.7 0 0 0 0-1.2L7.100 3a.7.7 0 0 0-1.1.6z"/></svg><svg class="p2" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.500h3.600v13H5zM11.400 3.500H15v13h-3.600z"/></svg></button>
+<button class="ib" id="next" title="Next frame — →" aria-label="Next frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.500 5.500"/></svg></button>
+<div id="clock"><span id="time">0.00</span><small id="total">of 10.50 s</small></div>
+<div class="seg" id="speed" role="group" aria-label="Speed"><button value=".1" title="Key 1">0.1×</button><button value=".25" title="Key 2">0.25×</button><button value=".5" title="Key 3">0.5×</button><button value="1" title="Key 4">1×</button></div>
+<button class="tb" id="loop" title="Loop: whole take, range or off — L" aria-label="Loop"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9.500V8a3 3 0 0 1 3-3h9M13 2l3 3-3 3M16 10.500V12a3 3 0 0 1-3 3H4M7 18l-3-3 3-3"/></svg><span>Whole take</span></button>
+<div class="gap"></div>
+<button class="tb" id="home" title="Back to the take camera — C" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10a7 7 0 1 0 2.200-5.100M3 3.500V7h3.500"/></svg><span class="w">Reset camera</span></button>
+<button class="ib" id="snap" title="Save frame as PNG — S" aria-label="Save frame as PNG"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.500h3L7.500 4h5L14 6.500h3v9.500H3z"/><circle cx="10" cy="11" r="2.800"/></svg></button>
+<button class="ib" id="full" title="Fullscreen — F" aria-label="Fullscreen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 7.500v-4h4M12.500 3.500h4v4M16.500 12.500v4h-4M7.500 16.500h-4v-4"/></svg></button>
+<button class="ib" id="hide" title="Hide panels — H" aria-label="Hide panels"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.500 10S5.300 5 10 5s7.500 5 7.500 5-2.800 5-7.500 5-7.500-5-7.500-5zM4 16.500 16 3.500"/></svg></button>
+<button class="tb" id="film" title="Render to file — E" aria-expanded="false" aria-controls="rpanel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h9.500v10H3zM12.500 9l4.500-2.800v7.600L12.500 11"/></svg><span class="w">Render</span></button>
+<button class="tb" id="gear" title="Settings — P" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="w">Settings</span><b id="badge"></b></button>
+</div></div>
+<aside id="panel" aria-label="Settings" hidden>
+<header><h1>Settings</h1><button class="ib" id="close" title="Close — Esc" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header>
+<div id="body"><section id="lookbox"><h2>Weather</h2><div id="looks" role="group" aria-label="Weather"></div></section><div id="knobs"></div>
+<section><h2>Resolution</h2><div class="seg" id="res" role="group" aria-label="Resolution"><button value="auto" aria-pressed="true">Auto</button><button value="720">720</button><button value="900">900</button><button value="1080">1080</button><button value="1440">1440</button></div><div id="stat"></div></section>
+<details><summary>Shortcuts</summary><dl><dt>Space</dt><dd>play, pause</dd><dt>← →</dt><dd>one frame, with Shift half a second</dd><dt>1 2 3 4</dt><dd>speed</dd><dt>I, O</dt><dd>range start and end</dd><dt>L</dt><dd>loop mode</dd><dt>R</dt><dd>replay</dd><dt>C</dt><dd>reset camera</dd><dt>S</dt><dd>save frame</dd><dt>5 – 9</dt><dd>camera takes</dd><dt>V</dt><dd>free camera</dd><dt>P</dt><dd>settings</dd><dt>E</dt><dd>render to file</dd><dt>H</dt><dd>hide panels</dd><dt>F</dt><dd>fullscreen</dd></dl></details>
+</div>
+<footer><button id="peek" title="Hold to see the original look">Hold: original</button><button id="reset">Reset</button><button id="copy" title="Time, camera and changed settings as one line">Copy frame and settings</button></footer>
+</aside>
+<aside id="rpanel" aria-label="Render" hidden>
+<header><h1>Render</h1><button class="ib" id="rclose" title="Close — Esc" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header>
+<div id="rbody"><div id="ropts"></div></div>
+<footer><div id="rcost"></div><button id="rgo">Start render</button><div id="rwhere"></div></footer>
+</aside>
+<section id="job" role="status" aria-live="off" hidden><div id="jhead"></div><div id="jtext"></div><div id="jbar"><div id="jfill"></div></div><div id="jbtn"><button id="jstop">Stop</button><button id="jshow">Show in folder</button><button id="jclose">Close</button></div></section>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="load"><div id="lbar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="tr"></i><i class="hd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500 16.500 12 9 19.500"/></svg></i></div><div id="lrow"><span id="lstep" role="status">Loading</span><span id="lpct">0%</span></div></div>
+<div id="msg">WebGL2 did not start here. Open the page in a recent Chrome, Safari or Firefox with hardware acceleration turned on.</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

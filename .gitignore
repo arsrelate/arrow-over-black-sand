@@ -1,0 +1,5 @@
+node_modules/
+dist/
+source/public/wind.z
+source/renders/
+.DS_Store

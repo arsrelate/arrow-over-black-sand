@@ -1,0 +1,20 @@
+{
+  "name": "relate-arrow-dust",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "predev": "node tools/air.mjs",
+    "dev": "vite --port 5187 --strictPort",
+    "prebuild": "node tools/air.mjs",
+    "build": "vite build",
+    "archive": "npm run build && node tools/archive.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

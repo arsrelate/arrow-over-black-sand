@@ -1,0 +1,43 @@
+ARROW OVER BLACK SAND
+Real-time 3D scene in the browser
+
+HOW TO OPEN
+1. Unpack the whole archive. Do not open the page from inside the zip.
+2. Double-click index.html. If it opens in another browser, drag the file into Chrome.
+3. Wait for the loading bar. The first start is the longest.
+
+Keep index.html and the "air" folder together: the folder holds the dust simulation.
+You need a recent desktop Chrome or Edge with hardware acceleration on, and a decent graphics card.
+Nothing to install, and no internet needed.
+
+CONTROLS
+Space  play, pause          5 - 9  camera takes
+Drag   look around          V      free camera (W A S D, Q E, mouse, scroll)
+P      settings, weather    E      render to file
+H      hide panels
+
+FOR DEVELOPERS
+The code is in the "source" folder (Three.js, Vite). Needs Node.js 22 or newer.
+  cd source
+  npm install
+  npm run dev       then open http://localhost:5187
+Notes on the code are in source/README.md (in Russian).
+
+WORKING WITH CLAUDE
+Open this whole folder in Claude Code. It reads CLAUDE.md by itself: what is decided,
+what was rejected, how to check changes. Then just ask for what you want to change.
+
+
+КАК ОТКРЫТЬ
+1. Распакуй архив целиком. Не открывай страницу прямо из zip.
+2. Дважды щёлкни index.html. Если открылся другой браузер, перетащи файл в окно Chrome.
+3. Дождись полосы загрузки. Первый запуск самый долгий.
+
+Файл index.html и папка "air" должны лежать рядом: в папке расчёт пыли.
+Нужен свежий Chrome или Edge на компьютере, включённое аппаратное ускорение и хорошая видеокарта.
+Ничего устанавливать не надо, интернет не нужен.
+
+КАК ПРОДОЛЖИТЬ СО СВОИМ CLAUDE
+Открой всю эту папку в Claude Code. Файл CLAUDE.md он прочитает сам: что уже решено,
+что забраковано, как проверять правки. Дальше просто проси, что поменять.
+Для правок нужен Node.js 22 или новее.
